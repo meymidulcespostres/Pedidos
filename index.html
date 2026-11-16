@@ -180,6 +180,7 @@ const RELLENOS = [
   { id: 'frosting', foto: 'relleno_frosting', nombre: 'Frosting de queso', desc: 'crema de queso, menos dulce' },
   { id: 'ganache_negro', foto: 'relleno_ganache_negro', nombre: 'Ganache negro', desc: 'chocolate oscuro con crema' },
   { id: 'brigadeiro', foto: 'relleno_brigadeiro', nombre: 'Brigadeiro blanco', desc: 'crema de leche condensada' },
+  { id: 'sin', foto: '', nombre: 'Sin relleno', desc: 'solo la masa' },
 ];
 
 const COBERTURAS = [
@@ -374,18 +375,23 @@ function paso3Relleno() {
     <div class="titulo">Relleno</div>
     <p class="explica">Es la crema que va adentro, entre las capas de masa.</p>
     <span class="pildora">Normalmente 1</span><span class="pildora suave">Puedes pedir más (cambia el precio)</span>
-    <div class="rejilla col-3">${RELLENOS.map(r => tarjetaConFoto('rellenos', 'varios', r)).join('')}</div>
+    <div class="rejilla col-3">${RELLENOS.map(r => r.foto ? tarjetaConFoto('rellenos', 'varios', r) : tarjetaSinOpcion('rellenos', r)).join('')}</div>
     ${aviso}`;
+}
+
+// Tarjeta «Sin …» (sin relleno, sin extra): un círculo con ✕ en lugar de foto. Al elegirla se desmarcan las demás.
+function tarjetaSinOpcion(grupo, item) {
+  return tarjeta(grupo, 'varios', item, `
+    <div style="width:78%;max-width:120px;aspect-ratio:1;margin:0 auto 6px;border-radius:50%;border:3px dashed #B3163F;display:flex;align-items:center;justify-content:center;font-size:36px;color:#B3163F;font-weight:900">✕</div>
+    <div class="opcion-nombre">${item.nombre}</div>
+    ${item.desc ? `<div class="opcion-desc">${item.desc}</div>` : ''}`);
 }
 
 function paso4CoberturaExtras() {
   const coberturas = COBERTURAS.map(c => tarjeta('cobertura', 'uno', c, `
     ${dibujoCobertura(c.id, 96)}<div class="opcion-nombre">${c.nombre}</div>
     <div class="opcion-desc">${c.desc}</div><div class="opcion-etiqueta">${c.etiqueta}</div>`)).join('');
-  const extras = EXTRAS.map(e => e.foto
-    ? tarjetaConFoto('extras', 'varios', e)
-    : tarjeta('extras', 'varios', e, `<div style="width:78%;max-width:120px;aspect-ratio:1;margin:0 auto 6px;border-radius:50%;border:3px dashed #B3163F;display:flex;align-items:center;justify-content:center;font-size:36px;color:#B3163F;font-weight:900">✕</div><div class="opcion-nombre">${e.nombre}</div>`)
-  ).join('');
+  const extras = EXTRAS.map(e => e.foto ? tarjetaConFoto('extras', 'varios', e) : tarjetaSinOpcion('extras', e)).join('');
   const lugares = bloqueLugaresDeExtras();
   return `${cabecera(4)}
     <div class="titulo">Cobertura y extras</div>
@@ -591,7 +597,7 @@ function mensajeWhatsapp() {
 function errorDelPaso(numero) {
   if (numero === 1 && !pedido.tamano) return 'Elige un tamaño para continuar.';
   if (numero === 2 && !pedido.sabor) return 'Elige el sabor de la masa para continuar.';
-  if (numero === 3 && pedido.rellenos.length === 0) return 'Elige al menos un relleno para continuar.';
+  if (numero === 3 && pedido.rellenos.length === 0) return 'Elige un relleno o toca «Sin relleno».';
   if (numero === 4 && !pedido.cobertura) return 'Elige la cobertura para continuar.';
   if (numero === 4 && pedido.extras.length === 0) return 'En extras, elige alguno o toca «Sin extra».';
   if (numero === 5 && !pedido.decoracion) return 'Elige una forma de decoración para continuar.';
@@ -666,6 +672,8 @@ function elegir(grupo, modo, valor) {
     pedido.extras = ['sin'];
     pedido.lugaresExtra = [];
     pedido.lugaresPorExtra = {};
+  } else if (grupo === 'rellenos' && valor === 'sin') {
+    pedido.rellenos = ['sin'];
   } else {
     pedido[grupo] = pedido[grupo].filter(v => v !== 'sin').concat(valor);
   }
