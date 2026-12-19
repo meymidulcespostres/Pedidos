@@ -150,6 +150,9 @@ body.resumen-activo .acciones { position: static; border-top: 0; background: tra
 .resumen-cabecera .rc-sub { font-size: 13px; font-weight: 800; opacity: .95; }
 .resumen-cabecera .rc-numero { margin-left: auto; white-space: nowrap; text-align: right; font-size: 12px; font-weight: 800; }
 .resumen-cabecera .rc-numero b { display: block; font-size: 14px; white-space: nowrap; }
+.resumen-cabecera .rc-numero small { font-size: .72em; margin-left: 1px; }
+@media (max-width: 379px) { .resumen-cabecera { padding: 10px 12px; gap: 8px; } .resumen-cabecera img { width: 38px; } .resumen-cabecera .rc-marca svg { width: 88px; } .resumen-cabecera .rc-sub { font-size: 12px; white-space: nowrap; } .resumen-cabecera .rc-numero b { font-size: 13px; } }
+@media (max-width: 350px) { .resumen-cabecera { padding: 10px; gap: 6px; } .resumen-cabecera img { width: 32px; } .resumen-cabecera .rc-marca svg { width: 76px; } .resumen-cabecera .rc-sub { font-size: 11px; } .resumen-cabecera .rc-numero b { font-size: 12px; } }
 .resumen-cuerpo { padding: 2px 14px 2px; }
 .fila { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 2px dotted var(--rosa); }
 .fila:last-child { border-bottom: 0; }
@@ -197,6 +200,8 @@ const IMAGENES = {"corazones": "data:image/webp;base64,UklGRvwKAABXRUJQVlA4WAoAA
 // ===================== Datos generales (editar aquí los textos) =====================
 const WHATSAPP_VISIBLE = '0993 614 942';
 const WHATSAPP_INTERNACIONAL = '593993614942';
+// Enlace de la hoja de Google (termina en /exec). Vacío = no se anota nada y todo sigue solo por WhatsApp.
+const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbzdvB0FwgYynWhFT_egB22_DQZCkr9_UywTrZI8F6Q65xnLoksFugeEc4Ibd_8ACiVlTg/exec';
 
 const CAMINOS = {
   clasica: { nombre: 'Torta clásica', corto: 'Clásica', prefijo: 'CL', diasMinimos: 2, textoDias: 'mínimo 2 días' },
@@ -370,10 +375,16 @@ function horaLegible(textoHora) {
   return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`;
 }
 
+// Día, mes, año y hora con segundos y milisegundos: PE-151126-221530482 = 15 de noviembre de 2026, 22:15:30 y 482 milésimas
 function numeroDePedido() {
   const ahora = new Date();
   const p = n => String(n).padStart(2, '0');
-  return `${CAMINOS[pedido.camino].prefijo}-${p(ahora.getDate())}${p(ahora.getMonth() + 1)}-${p(ahora.getHours())}${p(ahora.getMinutes())}`;
+  return `${CAMINOS[pedido.camino].prefijo}-${p(ahora.getDate())}${p(ahora.getMonth() + 1)}${p(ahora.getFullYear() % 100)}-${p(ahora.getHours())}${p(ahora.getMinutes())}${p(ahora.getSeconds())}${String(ahora.getMilliseconds()).padStart(3, '0')}`;
+}
+
+// En la tarjeta, los 3 dígitos de los milisegundos van más pequeños
+function numeroConMilisegundosChicos() {
+  return `${pedido.numero.slice(0, -3)}<small>${pedido.numero.slice(-3)}</small>`;
 }
 
 function dinero(valor) { return `$${valor.toFixed(2)}`; }
@@ -853,7 +864,7 @@ function pantallaResumen() {
       <div class="resumen-cabecera">
         <img src="${IMAGENES.logo_batidora}" alt="">
         <div><div class="rc-marca">${nombreMeymi(96, '#FFFFFF')}</div><div class="rc-sub">Este es mi pedido</div></div>
-        <div class="rc-numero"><span class="rc-camino">${camino.corto}</span><b>${pedido.numero}</b>Hecho el ${ahora}</div>
+        <div class="rc-numero"><span class="rc-camino">${camino.corto}</span><b>${numeroConMilisegundosChicos()}</b>Hecho el ${ahora}</div>
       </div>
       <div class="resumen-cuerpo">${esClasica() ? filasClasica() : filasPersonalizada()}</div>
       <div class="resumen-entrega">
@@ -865,7 +876,7 @@ function pantallaResumen() {
       ${total}
       <div class="resumen-pie"><img class="corazones-resumen" width="65" height="13" src="${IMAGENES.corazones}" alt="">Pedidos por WhatsApp <b>${WHATSAPP_VISIBLE}</b></div>
     </div>
-    <p class="consejo">Toca <b>Compartir imagen</b>, elige WhatsApp y el chat de MEYMI.<br>Si no te funciona, toma una captura de pantalla y envíala al <b>${WHATSAPP_VISIBLE}</b>.<br>${recordatorios.map(r => r + '<br>').join('')}¿Algo no está bien? Toca <b>Editar</b>.</p>`;
+    <p class="consejo">Toca <b>Compartir imagen</b>, elige WhatsApp y el chat de MEYMI.<br>Si no te funciona, toma una captura de pantalla y envíala al <b>${WHATSAPP_VISIBLE}</b>.<br>${recordatorios.map(r => r + '<br>').join('')}${URL_REGISTRO ? 'Al enviarlo, MEYMI guarda tu pedido para prepararlo.<br>' : ''}¿Algo no está bien? Toca <b>Editar</b>.</p>`;
 }
 
 // ===================== Mensaje de WhatsApp =====================
@@ -912,6 +923,35 @@ function mensajeWhatsapp() {
   lineas.push(`• Fecha de entrega: ${fechaLegible(pedido.fecha)}`, `• Hora de entrega: ${horaLegible(pedido.hora)}`, `• A nombre de: ${pedido.nombre}`);
   if (pedido.notas) lineas.push(`• Notas: ${pedido.notas}`);
   return lineas.join('\n');
+}
+
+// ===================== Anotar el pedido en la hoja de Google =====================
+// Identifica esta visita a la página, para reconocer si el mismo cliente corrige y vuelve a enviar
+const VISITA = Date.now().toString(36) + Math.random().toString(36).slice(2, 12).padEnd(10, '0');
+
+function datosParaRegistro(envio) {
+  const lineas = esClasica() ? lineasClasica() : lineasPersonalizada();
+  return {
+    codigo: pedido.numero, visita: VISITA, envio,
+    nombre: pedido.nombre, fecha: pedido.fecha, hora: horaLegible(pedido.hora), notas: pedido.notas,
+    // Precio, anticipo y pago tienen su propia columna
+    torta: lineas.filter(linea => !/^• (Precio|Anticipo|Forma de pago)/.test(linea)).join('\n'),
+    total: esClasica() ? precioClasica() : null,
+    anticipo: esClasica() ? anticipoClasica() : null,
+    pago: esClasica() ? buscar(FORMAS_PAGO, pedido.pago).nombre : '',
+  };
+}
+
+// No se espera la respuesta: si el registro falla, el cliente igual envía su pedido por WhatsApp
+function anotarPedido(envio) {
+  if (!URL_REGISTRO) return;
+  try {
+    fetch(URL_REGISTRO, {
+      method: 'POST', mode: 'no-cors', keepalive: true,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(datosParaRegistro(envio)),
+    }).catch(() => {});
+  } catch (error) { /* el pedido sigue por WhatsApp */ }
 }
 
 // ===================== Dibujar pantalla y botones =====================
@@ -1169,12 +1209,14 @@ botones.addEventListener('click', evento => {
     indicePaso++;
   }
   if (tipo === 'compartir-imagen') {
+    anotarPedido('imagen');
     compartirImagen(accion);
     return;
   }
   if (tipo === 'atras') indicePaso--;
   if (tipo === 'editar') indicePaso = 1;
   if (tipo === 'whatsapp') {
+    anotarPedido('texto');
     const enlace = `https://wa.me/${WHATSAPP_INTERNACIONAL}?text=${encodeURIComponent(mensajeWhatsapp())}`;
     // Si Safari bloquea la ventana nueva, se abre en la misma pestaña
     const ventana = window.open(enlace, '_blank');
